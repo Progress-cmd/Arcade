@@ -15,7 +15,7 @@ Règles standard : 108 cartes (1 à 12 en quatre couleurs, en double, 8 Jokers, 
 - `api.php` : API JSON (créer, rejoindre, lancer, piocher, poser, compléter, défausser…).
 - `lib/game.php` : moteur et règles, côté serveur, qui valide chaque coup.
 - `assets/` : interface (CSS et JS, sans dépendance).
-- Les parties sont stockées dans `data/games/<CODE>.json`, avec verrouillage de fichier. Elles sont supprimées après 3 jours d'inactivité.
+- Les parties sont stockées dans `data/games/<CODE>.json`, avec verrouillage de fichier. Elles sont supprimées automatiquement (au plus toutes les 10 minutes) : 1 heure après la fin de la partie, 1 jour si personne ne l'a rejointe, 3 jours sans coup joué si elle est en cours. Une partie dont un joueur a encore la page ouverte n'est jamais supprimée. Les durées se règlent dans `GAME_TTL` (`lib/game.php`).
 - Le créateur de la partie (l'hôte) la lance quand au moins 2 joueurs sont assis. Les visiteurs suivants regardent en spectateurs.
 - Les joueurs se synchronisent en interrogeant le serveur environ toutes les secondes. Chaque joueur est identifié par un jeton stocké dans son navigateur.
 - Un joueur absent depuis plus d'une minute peut être retiré de la partie par les autres (en touchant son nom), pour ne pas bloquer la table.

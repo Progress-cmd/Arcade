@@ -586,10 +586,40 @@ function presence(array $g): array
     }, $g['players']);
 }
 
-/** Supprime les parties inactives depuis plus de 3 jours. */
-function cleanup_old_games(): void
+/** Durée de conservation d'une partie sans coup joué, selon son état. */
+const GAME_TTL = [
+    'waiting'  => 86400,      // personne n'a rejoint : 1 jour
+    'playing'  => 3 * 86400,  // partie en cours : 3 jours
+    'finished' => 3600,       // partie terminée : 1 heure (le temps d'une revanche)
+];
+const CLEANUP_EVERY = 600;    // nettoyage au plus toutes les 10 minutes
+
+/**
+ * Supprime les parties expirées (voir GAME_TTL) et leurs fichiers de présence.
+ * Une partie dont un joueur a encore la page ouverte n'est jamais supprimée.
+ */
+function cleanup_games(): void
 {
-    foreach (glob(DATA_DIR . '/*') ?: [] as $f) {
-        if (basename($f) !== '.htaccess' && filemtime($f) < time() - 3 * 86400) @unlink($f);
+    $stamp = DATA_DIR . '/.last-cleanup';
+    clearstatcache();
+    if (is_file($stamp) && filemtime($stamp) > time() - CLEANUP_EVERY) return;
+    @touch($stamp);
+
+    $now = time();
+    foreach (glob(DATA_DIR . '/*.json') ?: [] as $f) {
+        $id = basename($f, '.json');
+        $g = json_decode((string)@file_get_contents($f), true);
+        $ttl = GAME_TTL[$g['status'] ?? ''] ?? GAME_TTL['playing'];  // fichier en cours d'écriture : on attend
+        if (filemtime($f) > $now - $ttl) continue;
+        $presence = glob(DATA_DIR . "/$id.*.p") ?: [];
+        foreach ($presence as $p) {
+            if (filemtime($p) > $now - 60) continue 2;
+        }
+        @unlink($f);
+        foreach ($presence as $p) @unlink($p);
+    }
+    // Fichiers de présence dont la partie n'existe plus
+    foreach (glob(DATA_DIR . '/*.p') ?: [] as $f) {
+        if (!is_file(DATA_DIR . '/' . strstr(basename($f), '.', true) . '.json')) @unlink($f);
     }
 }

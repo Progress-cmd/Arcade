@@ -15,7 +15,7 @@ Jeu de cartes de 2 à 6 joueurs, en PHP simple, sans base de données.
 - `api.php` : API JSON (créer, rejoindre, lancer, poser, piocher, passer, rejouer…).
 - `lib/game.php` : moteur et règles, côté serveur, qui valide chaque coup.
 - `assets/` : interface (CSS et JS, sans dépendance). On joue en touchant une carte de sa main, ou la pioche. L'interface n'indique pas quelles cartes peuvent être posées : c'est au joueur de le voir.
-- Les parties sont stockées dans `data/games/<CODE>.json`, avec verrouillage de fichier. Elles sont supprimées après 3 jours d'inactivité.
+- Les parties sont stockées dans `data/games/<CODE>.json`, avec verrouillage de fichier. Elles sont supprimées automatiquement (au plus toutes les 10 minutes) : 1 heure après la fin de la partie, 1 jour si personne ne l'a rejointe, 3 jours sans coup joué si elle est en cours. Une partie dont un joueur a encore la page ouverte n'est jamais supprimée. Les durées se règlent dans `GAME_TTL` (`lib/game.php`).
 - Le créateur de la partie (l'hôte) la lance quand au moins 2 joueurs sont assis. Les visiteurs suivants regardent en spectateurs.
 - Les joueurs se synchronisent en interrogeant le serveur environ toutes les secondes. Chaque joueur est identifié par un jeton stocké dans son navigateur.
 - Un joueur absent depuis plus d'une minute peut être retiré de la partie par les autres (en touchant son nom), pour ne pas bloquer la table.

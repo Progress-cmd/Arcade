@@ -26,6 +26,7 @@ try {
     if (!is_array($in)) throw new GameError('Requête invalide.');
 
     ensure_data_dir();
+    cleanup_games();
     $action = (string)($in['action'] ?? '');
     $id = strtoupper((string)($in['game'] ?? ''));
     $token = (string)($in['token'] ?? '');
@@ -33,7 +34,6 @@ try {
     switch ($action) {
         case 'create':
             $name = clean_name($in['name'] ?? '');
-            if (random_int(1, 20) === 1) cleanup_old_games();
             $id = new_game_id();
             $token = bin2hex(random_bytes(16));
             $g = new_game($id, $name, $token);

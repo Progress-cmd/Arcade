@@ -15,7 +15,7 @@ Variante jouée : un jeu de tarot complet (78 cartes, atouts et Excuse) partagé
 - `api.php` : API JSON (créer, rejoindre, jouer…).
 - `lib/game.php` : moteur et règles, côté serveur, qui valide chaque coup.
 - `assets/` : interface (CSS et JS, sans dépendance).
-- Les parties sont stockées dans `data/games/<CODE>.json`, avec verrouillage de fichier. Elles sont supprimées après 3 jours d'inactivité.
+- Les parties sont stockées dans `data/games/<CODE>.json`, avec verrouillage de fichier. Elles sont supprimées automatiquement (au plus toutes les 10 minutes) : 1 heure après la fin de la partie, 1 jour si personne ne l'a rejointe, 3 jours sans coup joué si elle est en cours. Une partie dont un joueur a encore la page ouverte n'est jamais supprimée. Les durées se règlent dans `GAME_TTL` (`lib/game.php`).
 - Les joueurs se synchronisent en interrogeant le serveur environ toutes les secondes.
 - Chaque joueur est identifié par un jeton stocké dans son navigateur. Un 3ᵉ visiteur peut regarder la partie en spectateur.
 
