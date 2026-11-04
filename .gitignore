@@ -1,0 +1,12 @@
+# Parties en cours : jamais versionnées
+/*/data/*
+!/*/data/.htaccess
+!/*/data/games/
+/*/data/games/*
+!/*/data/games/.gitkeep
+
+# Éditeur et poubelles
+.vscode/
+.idea/
+*.log
+.DS_Store
