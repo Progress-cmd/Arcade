@@ -169,9 +169,9 @@ $asset = fn(string $f) => "assets/$f?v=" . filemtime(__DIR__ . "/assets/$f");
     </ul>
     <h3>Un tour de jeu</h3>
     <ul>
-      <li>Tout le monde choisit <strong>en secret et en même temps</strong> une carte de sa main. Touchez une carte, puis « Poser » (ou touchez-la une seconde fois). Tant que tout le monde n'a pas choisi, vous pouvez la reprendre.</li>
-      <li>Les cartes sont ensuite révélées et posées <strong>de la plus petite à la plus grande</strong>.</li>
-      <li>Chaque carte va au bout de la rangée dont la dernière carte est <strong>la plus proche en dessous</strong> d'elle. Exemple : avec des rangées finissant par 12, 37, 50 et 81, le 45 va après le 37.</li>
+      <li>Tout le monde choisit <strong>en secret et en même temps</strong> une carte de sa main. Touchez une carte, puis « Jouer » (ou touchez-la une seconde fois). Tant que tout le monde n'a pas choisi, vous pouvez la reprendre.</li>
+      <li>Les cartes sont ensuite révélées, puis chacun pose la sienne, <strong>de la plus petite à la plus grande</strong>. Quand vient votre tour, touchez la rangée où va votre carte.</li>
+      <li>Une carte va au bout de la rangée dont la dernière carte est <strong>la plus proche en dessous</strong> d'elle. Exemple : avec des rangées finissant par 12, 37, 50 et 81, le 45 va après le 37. Une mauvaise rangée est refusée.</li>
     </ul>
     <h3>La sixième carte</h3>
     <ul>
@@ -185,10 +185,6 @@ $asset = fn(string $f) => "assets/$f?v=" . filemtime(__DIR__ . "/assets/$f");
     <ul>
       <li>Après 10 tours, les mains sont vides. Chacun compte les points des cartes qu'il a ramassées et les ajoute à son total.</li>
       <li>Si personne n'a atteint 66 points, on redistribue pour une nouvelle manche.</li>
-    </ul>
-    <h3>Aide de jeu</h3>
-    <ul>
-      <li>Quand vous touchez une carte, la table vous montre où elle irait si personne ne posait de carte entre la fin de la rangée et la vôtre. Mais les autres jouent en même temps que vous…</li>
     </ul>
   </div>
 </div>

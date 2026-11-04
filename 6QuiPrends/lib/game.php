@@ -5,7 +5,8 @@ declare(strict_types=1);
  * Moteur de jeu « Six de trop » — toute la logique et les règles côté serveur.
  * 104 cartes numérotées de 1 à 104, chacune valant de 1 à 7 points de pénalité.
  * À chaque tour, tous les joueurs choisissent une carte en même temps ; les cartes
- * sont ensuite posées dans l'ordre croissant sur 4 rangées. Poser la 6e carte
+ * révélées sont ensuite posées dans l'ordre croissant sur 4 rangées, chaque joueur
+ * posant lui-même la sienne (le serveur vérifie la rangée). Poser la 6e carte
  * d'une rangée oblige à la ramasser. Une partie se joue en plusieurs manches,
  * jusqu'à ce qu'un joueur atteigne TARGET_SCORE points.
  */
@@ -74,7 +75,7 @@ function new_game(string $id, string $name, string $token): array
         'id' => $id, 'v' => 1, 'created' => time(), 'status' => 'waiting',
         'players' => [new_player($name, $token)],
         'rows' => [], 'phase' => null, 'round' => 0, 'turnNo' => 0,
-        'chooser' => null, 'revealed' => [], 'lastTurn' => null, 'turnSeq' => 0,
+        'revealed' => [], 'placeIdx' => 0, 'lastStep' => null, 'stepSeq' => 0,
         'over' => false, 'lastResult' => null, 'winners' => [],
         'events' => [], 'eventSeq' => 0, 'chat' => [], 'chatSeq' => 0,
     ];
@@ -112,9 +113,9 @@ function deal(array &$g): void
     $g['phase'] = 'pick';
     $g['round']++;
     $g['turnNo'] = 1;
-    $g['chooser'] = null;
     $g['revealed'] = [];
-    $g['lastTurn'] = null;
+    $g['placeIdx'] = 0;
+    $g['lastStep'] = null;
     $g['winners'] = [];
     add_event($g, "Manche {$g['round']} : " . HAND . ' cartes chacun, choisissez votre première carte.', 'deal');
 }
@@ -156,85 +157,81 @@ function act_unpick(array &$g, int $p): void
     $g['players'][$p]['pick'] = null;
 }
 
-function act_choose(array &$g, int $p, int $row): void
+/**
+ * Pose de la carte du joueur dont c'est le tour (les cartes révélées se posent de la plus
+ * petite à la plus grande, chaque joueur posant la sienne). La rangée doit respecter la
+ * règle : celle dont la dernière carte est la plus proche en dessous. Une carte plus petite
+ * que toutes les fins de rangée ramasse la rangée choisie ; une 6e carte ramasse la rangée.
+ */
+function act_place(array &$g, int $p, int $row): void
 {
     require_player($g, $p);
-    if ($g['phase'] !== 'choose') throw new GameError("Il n'y a pas de rangée à choisir.");
-    if ($g['chooser'] !== $p) throw new GameError("C'est à " . $g['players'][$g['chooser']]['name'] . ' de choisir une rangée.');
+    if ($g['phase'] !== 'place') throw new GameError("Il n'y a pas de carte à poser pour le moment.");
+    $cur = $g['revealed'][$g['placeIdx']];
+    if ($cur['p'] !== $p) throw new GameError("C'est à " . $g['players'][$cur['p']]['name'] . ' de poser sa carte.');
     if ($row < 0 || $row >= ROWS_N) throw new GameError('Rangée invalide.');
-    $pts = malus_sum($g['rows'][$row]);
-    add_event($g, $g['players'][$p]['name'] . ' choisit de ramasser la rangée ' . ($row + 1) . " ($pts " . ($pts > 1 ? 'points' : 'point') . ').', 'chose', $p);
-    try_resolve($g, $row);
+    $c = $cur['c'];
+    $target = target_row($g['rows'], $c);
+    if ($target >= 0 && $row !== $target) throw new GameError("Le $c ne peut pas aller sur cette rangée.");
+
+    $took = [];
+    if ($target < 0 || count($g['rows'][$row]) >= ROW_MAX) {
+        $took = $g['rows'][$row];
+        $g['rows'][$row] = [$c];
+    } else {
+        $g['rows'][$row][] = $c;
+    }
+    $pl = &$g['players'][$p];
+    $pl['hand'] = array_values(array_filter($pl['hand'], fn($x) => $x !== $c));
+    $pl['pick'] = null;
+    if ($took) array_push($pl['pile'], ...$took);
+    $name = $pl['name'];
+    unset($pl);
+
+    $g['revealed'][$g['placeIdx']]['placed'] = true;
+    $g['placeIdx']++;
+    $g['lastStep'] = ['id' => ++$g['stepSeq'], 'p' => $p, 'c' => $c, 'row' => $row, 'took' => $took, 'low' => $target < 0];
+    if ($took) {
+        $pts = malus_sum($took) . ' ' . (malus_sum($took) > 1 ? 'points' : 'point');
+        add_event($g, $target < 0
+            ? "$name pose le $c, plus petit que toutes les rangées, et ramasse la rangée " . ($row + 1) . " ($pts)."
+            : "$name pose la 6e carte de la rangée " . ($row + 1) . " et la ramasse ($pts).", 'take', $p);
+    }
+    next_placement($g);
 }
 
-/**
- * Quand tous les joueurs actifs ont choisi une carte : révèle les cartes et les pose
- * dans l'ordre croissant. Si la plus petite carte est inférieure à toutes les fins de
- * rangée, la partie attend que son joueur choisisse la rangée qu'il ramasse ($row).
- */
-function try_resolve(array &$g, ?int $row = null): void
+/** Quand tous les joueurs actifs ont choisi une carte : révèle les cartes, puis chacun pose la sienne. */
+function try_resolve(array &$g): void
 {
-    if ($g['status'] !== 'playing') return;
+    if ($g['status'] !== 'playing' || $g['phase'] !== 'pick') return;
     $plays = [];
     foreach (active_seats($g) as $s) {
         $c = $g['players'][$s]['pick'];
         if ($c === null) return;
-        $plays[] = ['p' => $s, 'c' => $c];
+        $plays[] = ['p' => $s, 'c' => $c, 'placed' => false];
     }
     if (!$plays) return;
     usort($plays, fn($a, $b) => $a['c'] <=> $b['c']);
+    $g['phase'] = 'place';
+    $g['revealed'] = $plays;
+    $g['placeIdx'] = 0;
+    add_event($g, 'Cartes révélées : ' . implode(', ', array_column($plays, 'c')) . '.', 'reveal');
+    next_placement($g);
+}
 
-    $lowest = $plays[0];
-    $tooLow = target_row($g['rows'], $lowest['c']) < 0;
-    if ($tooLow && $row === null) {
-        $g['phase'] = 'choose';
-        $g['chooser'] = $lowest['p'];
-        $g['revealed'] = $plays;
-        add_event($g, $g['players'][$lowest['p']]['name'] . " a posé le {$lowest['c']}, plus petit que toutes les rangées, et doit en ramasser une.", 'choose', $lowest['p']);
+/** Passe à la carte suivante à poser, ou termine le tour quand toutes sont posées. */
+function next_placement(array &$g): void
+{
+    if ($g['placeIdx'] < count($g['revealed'])) {
+        $cur = $g['revealed'][$g['placeIdx']];
+        add_event($g, 'À ' . $g['players'][$cur['p']]['name'] . " de poser le {$cur['c']}.", 'place', $cur['p']);
         return;
     }
-
-    $before = $g['rows'];
-    $steps = [];
-    foreach ($plays as $i => ['p' => $s, 'c' => $c]) {
-        $pl = &$g['players'][$s];
-        $pl['hand'] = array_values(array_filter($pl['hand'], fn($x) => $x !== $c));
-        $pl['pick'] = null;
-        $took = [];
-        if ($i === 0 && $tooLow) {
-            $r = $row;
-            $took = $g['rows'][$r];
-            $g['rows'][$r] = [$c];
-        } else {
-            $r = target_row($g['rows'], $c);
-            if (count($g['rows'][$r]) >= ROW_MAX) {
-                $took = $g['rows'][$r];
-                $g['rows'][$r] = [$c];
-            } else {
-                $g['rows'][$r][] = $c;
-            }
-        }
-        if ($took) {
-            array_push($pl['pile'], ...$took);
-            if (!($i === 0 && $tooLow)) {
-                $pts = malus_sum($took);
-                add_event($g, "{$pl['name']} pose la 6e carte de la rangée " . ($r + 1) . " et ramasse $pts " . ($pts > 1 ? 'points' : 'point') . '.', 'take', $s);
-            }
-        }
-        unset($pl);
-        $steps[] = ['p' => $s, 'c' => $c, 'row' => $r, 'took' => $took, 'rows' => $g['rows']];
-    }
-
-    $g['lastTurn'] = [
-        'id' => ++$g['turnSeq'], 'round' => $g['round'], 'turn' => $g['turnNo'],
-        'plays' => $plays, 'before' => $before, 'steps' => $steps, 'chose' => $tooLow,
-    ];
     $g['phase'] = 'pick';
-    $g['chooser'] = null;
     $g['revealed'] = [];
-
-    $left = $g['players'][$plays[0]['p']]['hand'];
-    if (!$left) { end_round($g); return; }
+    $g['placeIdx'] = 0;
+    $active = active_seats($g);
+    if (!$g['players'][$active[0]]['hand']) { end_round($g); return; }
     $g['turnNo']++;
     add_event($g, "Tour {$g['turnNo']} sur " . HAND . '.', 'turn');
 }
@@ -304,11 +301,12 @@ function remove_player(array &$g, int $s, string $why): void
         return;
     }
     if ($g['status'] !== 'playing') return;
-    // Le joueur retiré devait choisir une rangée : on reprend la révélation sans sa carte.
-    if ($g['phase'] === 'choose') {
-        $g['phase'] = 'pick';
-        $g['chooser'] = null;
-        $g['revealed'] = [];
+    if ($g['phase'] === 'place') {
+        // Sa carte révélée, pas encore posée, est retirée ; si c'était son tour de poser, on passe au suivant.
+        $current = $g['revealed'][$g['placeIdx']]['p'] === $s;
+        $g['revealed'] = array_values(array_filter($g['revealed'], fn($e) => $e['placed'] || $e['p'] !== $s));
+        if ($current) next_placement($g);
+        return;
     }
     try_resolve($g);
 }
@@ -364,7 +362,9 @@ function public_view(array $g, int $seat): array
         'id' => $g['id'], 'v' => $g['v'], 'seat' => $seat, 'status' => $g['status'], 'phase' => $g['phase'],
         'players' => $players, 'rows' => $g['rows'], 'round' => $g['round'], 'turnNo' => $g['turnNo'],
         'hand' => HAND, 'rowMax' => ROW_MAX, 'targetScore' => TARGET_SCORE, 'over' => $g['over'],
-        'chooser' => $g['chooser'], 'revealed' => $g['revealed'], 'lastTurn' => $g['lastTurn'],
+        'revealed' => $g['revealed'], 'placeIdx' => $g['placeIdx'],
+        'placer' => $g['phase'] === 'place' ? $g['revealed'][$g['placeIdx']]['p'] : null,
+        'lastStep' => $g['lastStep'],
         'lastResult' => $g['lastResult'], 'winners' => $g['winners'],
         'events' => $g['events'], 'chat' => $g['chat'],
         'online' => presence($g),

@@ -24,10 +24,8 @@
     v: 0,
     busy: false,
     sel: null,        // carte de la main sélectionnée (pas encore posée)
-    selRow: null,     // rangée sélectionnée quand il faut en ramasser une
-    anim: null,       // relecture du dernier tour { lt, step }
-    animTimer: null,
-    seenTurn: null,
+    selRow: null,     // rangée sélectionnée pour poser sa carte
+    seenStep: null,
     nudged: null,
     lastEvent: null, lastChat: null, unread: 0,
     scoreSeen: null, autoScore: false,
@@ -182,16 +180,27 @@
     S.v = st.v;
     S.seat = st.seat;
 
-    const lt = st.lastTurn;
-    if (!prev) S.seenTurn = lt ? lt.id : null;
-    else if (lt && lt.id !== S.seenTurn) { S.seenTurn = lt.id; startPlayback(lt); }
-    if (prev && prev.round !== st.round) stopPlayback(false);
+    // Une carte vient d'être posée : on garde une copie des cartes ramassées avant de redessiner.
+    const ls = st.lastStep;
+    let step = null, ghosts = [];
+    if (!prev) S.seenStep = ls ? ls.id : null;
+    else if (ls && ls.id !== S.seenStep) {
+      S.seenStep = ls.id;
+      step = ls;
+      ghosts = ls.took.map((c) => {
+        const n = table.querySelector(`.board .card[data-id="${c}"]`);
+        return n ? [n.cloneNode(true), n.getBoundingClientRect()] : null;
+      }).filter(Boolean);
+    }
+    const revealed = prev && prev.phase !== 'place' && st.phase === 'place';
 
     if (!canPick() || (S.sel !== null && !me().hand.includes(S.sel))) S.sel = null;
-    if (!myChoice()) S.selRow = null;
+    if (!myPlace()) S.selRow = null;
 
     layout(false);
     render(prev && prev.round === st.round);
+    if (step && prev.round === st.round) afterStep(step, ghosts);
+    if (revealed) sound('flip');
     handleEvents(st.events, !prev);
     handleChat(st.chat, !prev);
     handleModals(!prev);
@@ -212,35 +221,12 @@
   const me = () => (V() && S.seat >= 0 ? V().players[S.seat] : null);
   const seated = () => V() && me() && !me().out;
   const playing = () => seated() && V().status === 'playing';
-  const canPick = () => playing() && V().phase === 'pick' && !S.anim;
-  const myChoice = () => playing() && V().phase === 'choose' && V().chooser === S.seat && !S.anim;
+  const canPick = () => playing() && V().phase === 'pick';
+  const myPlace = () => playing() && V().phase === 'place' && V().placer === S.seat;
+  const current = () => (V().phase === 'place' ? V().revealed[V().placeIdx] : null);
   const active = () => V().players.map((pl, p) => [pl, p]).filter(([pl]) => !pl.out);
 
-  /** Rangée où irait une carte si elle était posée maintenant (-1 : plus petite que tout). */
-  function targetRow(rows, c) {
-    let best = -1;
-    rows.forEach((row, r) => {
-      const end = last(row);
-      if (end < c && (best < 0 || end > last(rows[best]))) best = r;
-    });
-    return best;
-  }
-
-  const rowsNow = () => {
-    if (!S.anim) return V().rows;
-    const lt = S.anim.lt;
-    return S.anim.step < 0 ? lt.before : lt.steps[S.anim.step].rows;
-  };
-
-  /** Points ramassés par un joueur à l'étape affichée de la relecture. */
-  function ptsNow(p) {
-    const pl = V().players[p];
-    if (!S.anim) return pl.pts;
-    let n = pl.pts;
-    S.anim.lt.steps.forEach((s, i) => { if (i > S.anim.step && s.p === p) n -= malusSum(s.took); });
-    return n;
-  }
-
+  const ptsOf = (p) => V().players[p].pts;
   const nameOf = (p) => (p === S.seat ? 'Vous' : V().players[p].name);
 
   /* ====================================================================
@@ -284,19 +270,19 @@
       const o = el('div', 'opp');
       o.dataset.p = p;
       o.dataset.loc = 'seat:' + p;
-      const pick = v.status === 'playing' && v.phase === 'pick' && !S.anim && !pl.out;
+      const pick = v.status === 'playing' && v.phase === 'pick' && !pl.out;
       o.classList.toggle('ready', pick && pl.ready);
-      o.classList.toggle('active', v.status === 'playing' && v.phase === 'choose' && v.chooser === p && !S.anim);
+      o.classList.toggle('active', v.status === 'playing' && v.placer === p);
       o.classList.toggle('out', pl.out);
       o.classList.toggle('offline', !(v.online && v.online[p]));
-      o.classList.toggle('winner', v.status === 'finished' && !S.anim && v.winners.includes(p));
+      o.classList.toggle('winner', v.status === 'finished' && v.winners.includes(p));
       o.classList.toggle('thinking', pick && !pl.ready);
       const av = avatarEl(pl, p);
       if (pick && pl.ready) av.firstChild.textContent = '✓';
       o.append(av, el('span', 'name', pl.name));
-      if (!pl.out) o.append(ptsBadge(ptsNow(p)));
+      if (!pl.out) o.append(ptsBadge(ptsOf(p)));
       o.title = pl.out ? `${pl.name} a quitté la partie`
-        : `${pl.name} : ${pts(ptsNow(p))} ramassés cette manche, ${pts(pl.score)} au total`
+        : `${pl.name} : ${pts(ptsOf(p))} ramassés cette manche, ${pts(pl.score)} au total`
           + (pick ? (pl.ready ? ' — a choisi sa carte' : ' — réfléchit') : '');
       box.append(o);
     });
@@ -304,11 +290,8 @@
 
   function tapisEntries() {
     const v = V();
-    if (S.anim) {
-      return S.anim.lt.plays.map((pl, i) => ({ p: pl.p, c: pl.c, placed: i <= S.anim.step, up: true }));
-    }
     if (v.status !== 'playing') return [];
-    if (v.phase === 'choose') return v.revealed.map((r) => ({ p: r.p, c: r.c, up: true, chooser: r.p === v.chooser }));
+    if (v.phase === 'place') return v.revealed.map((r, i) => ({ p: r.p, c: r.c, up: true, placed: r.placed, current: i === v.placeIdx }));
     const list = active().map(([pl, p]) => ({ p, ready: pl.ready, c: p === S.seat ? me().pick : null, up: p === S.seat }));
     const mine = list.findIndex((e) => e.p === S.seat);
     if (mine > 0) list.unshift(...list.splice(mine, 1));
@@ -321,7 +304,7 @@
     for (const e of tapisEntries()) {
       const t = el('div', 'tslot');
       if (e.p === S.seat) t.classList.add('me');
-      if (e.chooser) t.classList.add('chooser');
+      if (e.current) t.classList.add('chooser');
       const slot = el('div', 'slot');
       if (e.placed) slot.classList.add('ph');
       else if (e.up && e.c != null) slot.append(cardEl(e.c));
@@ -332,24 +315,18 @@
         t.dataset.loc = 'mypick';
         t.title = 'Reprendre cette carte';
       }
-      t.append(slot, el('span', 'lbl', e.chooser ? (e.p === S.seat ? 'À vous !' : nameOf(e.p) + ' choisit') : nameOf(e.p)));
+      t.append(slot, el('span', 'lbl', e.current && e.p === S.seat ? 'À vous !' : nameOf(e.p)));
       box.append(t);
     }
   }
-
-  /** Carte dont on montre l'emplacement probable sur la table. */
-  const projected = () => (canPick() ? (S.sel ?? me().pick) : null);
 
   function renderBoard() {
     const v = V();
     const box = $('#board');
     box.innerHTML = '';
     if (v.status === 'waiting') return;
-    const rows = rowsNow();
-    const proj = projected();
-    const tr = proj !== null ? targetRow(rows, proj) : null;
-    const choosing = myChoice();
-    const takeStep = S.anim && S.anim.step >= 0 ? S.anim.lt.steps[S.anim.step] : null;
+    const rows = v.rows;
+    const choosing = myPlace();
 
     rows.forEach((row, r) => {
       const line = el('div', 'row');
@@ -364,14 +341,10 @@
       for (let i = 0; i < 6; i++) {
         const s = el('div', 'slot' + (i === 5 ? ' sixth' : ' ph'));
         if (row[i] !== undefined) { s.className = 'slot'; s.append(cardEl(row[i])); }
-        else if (tr === r && i === row.length && row.length < 5) s.classList.add('proj');
         line.append(s);
       }
-      if (tr === r && row.length >= 5) line.classList.add('danger');
-      if (tr === -1) line.classList.add('lowest');
       if (choosing) line.classList.add('pickable');
       if (choosing && S.selRow === r) line.classList.add('chosen');
-      if (takeStep && takeStep.row === r && takeStep.took.length) line.classList.add('flash-take');
       box.append(line);
     });
   }
@@ -388,32 +361,29 @@
     const sum = el('div', 'my-sum');
     sum.id = 'mySum';
     sum.dataset.loc = 'seat:' + S.seat;
-    sum.append(ptsBadge(ptsNow(S.seat)), el('span', 'tot', `total ${pl.score}`));
-    sum.title = `Vous avez ramassé ${pts(ptsNow(S.seat))} cette manche (${pts(pl.score)} au total).`;
+    sum.append(ptsBadge(ptsOf(S.seat)), el('span', 'tot', `total ${pl.score}`));
+    sum.title = `Vous avez ramassé ${pts(ptsOf(S.seat))} cette manche (${pts(pl.score)} au total).`;
     bar.append(sum);
 
     let hint = '', cls = '';
     const buttons = [];
-    const rows = v.rows;
-    if (S.anim) { hint = 'Les cartes sont posées…'; cls = 'wait'; }
-    else if (v.status === 'finished') { hint = `Cette manche : ${pts(pl.last ?? pl.pts)}`; cls = 'wait'; }
-    else if (v.phase === 'choose') {
-      if (myChoice()) {
+    const cur = current();
+    if (v.status === 'finished') { hint = `Cette manche : ${pts(pl.last ?? pl.pts)}`; cls = 'wait'; }
+    else if (cur) {
+      if (myPlace()) {
         if (S.selRow !== null) {
           const r = S.selRow;
-          buttons.push([`Ramasser R${r + 1} · ${malusSum(rows[r])} pt${malusSum(rows[r]) > 1 ? 's' : ''}`, 'btn-gold', () => chooseRow(r)]);
+          buttons.push([`Poser le ${cur.c} sur R${r + 1}`, 'btn-gold', () => placeRow(r)]);
           buttons.push(['Annuler', 'btn-ghost-light', () => { S.selRow = null; render(); }]);
-        } else hint = 'Votre carte est trop petite : touchez la rangée à ramasser';
-      } else { hint = `${v.players[v.chooser].name} choisit une rangée à ramasser…`; cls = 'wait'; }
+        } else hint = `À vous : touchez la rangée où poser le ${cur.c}`;
+      } else { hint = `${v.players[cur.p].name} pose le ${cur.c}…`; cls = 'wait'; }
     } else if (S.sel !== null) {
-      const c = S.sel, r = targetRow(rows, c);
-      if (r < 0) { hint = `Le ${c} est plus petit que tout : vous ramasserez une rangée`; cls = 'warn'; }
-      else if (rows[r].length >= 5) { hint = `Le ${c} serait la 6e carte de R${r + 1} (${pts(malusSum(rows[r]))})`; cls = 'warn'; }
-      else hint = `Le ${c} irait sur la rangée ${r + 1}`;
-      buttons.push([`Poser le ${c}`, 'btn-gold', () => pickCard(c)]);
+      const c = S.sel;
+      buttons.push([`Jouer le ${c}`, 'btn-gold', () => pickCard(c)]);
+      buttons.push(['Annuler', 'btn-ghost-light', () => { S.sel = null; render(); }]);
     } else if (pl.pick !== null) {
       const waiting = active().filter(([o]) => !o.ready).map(([o]) => o.name);
-      hint = waiting.length ? `Carte posée. On attend ${waiting.length > 2 ? plural(waiting.length, 'joueur') : waiting.join(' et ')}…` : 'Carte posée.';
+      hint = waiting.length ? `Carte choisie. On attend ${waiting.length > 2 ? plural(waiting.length, 'joueur') : waiting.join(' et ')}…` : 'Carte choisie.';
       cls = 'wait';
       buttons.push(['Reprendre', 'btn-ghost-light', () => action('unpick')]);
     } else hint = `Tour ${v.turnNo}/${v.hand} · Choisissez une carte`;
@@ -448,11 +418,11 @@
     let text = '', mine = false;
     const head = (innerWidth > 720 ? `Manche ${v.round} · ` : '') + `Tour ${v.turnNo}/${v.hand}`;
     if (v.status === 'waiting') text = 'En attente des joueurs…';
-    else if (S.anim) text = `Manche ${v.round} · Les cartes sont posées…`;
     else if (v.status === 'finished') text = winnersText(v);
-    else if (v.phase === 'choose') {
-      if (myChoice()) { mine = true; text = 'Choisissez la rangée à ramasser'; }
-      else text = `${v.players[v.chooser].name} choisit une rangée`;
+    else if (v.phase === 'place') {
+      const cur = current();
+      if (myPlace()) { mine = true; text = `À vous de poser le ${cur.c}`; }
+      else text = `${head} · ${v.players[cur.p].name} pose le ${cur.c}`;
     } else if (playing() && me().pick === null) { mine = true; text = `${head} · À vous de choisir`; }
     else {
       const n = active().filter(([pl]) => !pl.ready).length;
@@ -510,35 +480,10 @@
   }
 
   /* ====================================================================
-     Relecture du dernier tour : les cartes rejoignent les rangées une à une
+     Carte posée par un joueur : cartes ramassées, son, message
      ==================================================================== */
 
-  function startPlayback(lt) {
-    clearTimeout(S.animTimer);
-    S.anim = { lt, step: -1 };
-    S.sel = null;
-    if (!lt.chose) sound('flip');
-    S.animTimer = setTimeout(nextStep, lt.chose ? 250 : 1000);
-  }
-
-  function stopPlayback(rerender = true) {
-    if (!S.anim) return;
-    clearTimeout(S.animTimer);
-    S.anim = null;
-    if (rerender) { render(); handleModals(false); }
-  }
-
-  function nextStep() {
-    const a = S.anim;
-    if (!a) return;
-    if (a.step + 1 >= a.lt.steps.length) { stopPlayback(); nudge(); return; }
-    const step = a.lt.steps[a.step + 1];
-    const ghosts = step.took.map((c) => {
-      const n = table.querySelector(`.board .card[data-id="${c}"]`);
-      return n ? [n.cloneNode(true), n.getBoundingClientRect()] : null;
-    }).filter(Boolean);
-    a.step++;
-    render();
+  function afterStep(step, ghosts) {
     if (step.took.length) {
       flyAway(ghosts, step.p);
       const n = malusSum(step.took);
@@ -547,8 +492,9 @@
       sound(step.p === S.seat ? 'buzz' : 'take');
       const badge = table.querySelector(`[data-loc="seat:${step.p}"] .nb`);
       if (badge) badge.classList.add('bump');
-    } else sound('card');
-    S.animTimer = setTimeout(nextStep, step.took.length ? 1100 : 700);
+      const line = table.querySelector(`[data-loc="row:${step.row}"]`);
+      if (line) line.classList.add('flash-take');
+    } else if (step.p !== S.seat) sound('card');
   }
 
   function flyAway(ghosts, p) {
@@ -578,10 +524,10 @@
     action('pick', { card: c });
   }
 
-  function chooseRow(r) {
+  function placeRow(r) {
     S.selRow = null;
     sound('card');
-    action('choose', { row: r });
+    action('place', { row: r });
   }
 
   table.addEventListener('click', (e) => {
@@ -601,13 +547,12 @@
       }
       return;
     }
-    if (S.anim) { stopPlayback(); return; } // toucher la table passe l'animation
     if (!playing() || S.busy || !loc) return;
 
     const hand = /^hand:(\d+)/.exec(loc);
     if (hand) {
       if (!canPick()) {
-        if (v.phase === 'choose') toast(myChoice() ? "Choisissez d'abord la rangée à ramasser." : 'Patientez : une rangée est en train d\'être choisie.', 'info', 1800);
+        if (v.phase === 'place') toast(myPlace() ? "Posez d'abord votre carte sur une rangée." : 'Patientez : les cartes sont en train d\'être posées.', 'info', 1800);
         return;
       }
       const c = +hand[1];
@@ -618,9 +563,9 @@
     if (loc === 'mypick') { action('unpick'); return; }
 
     const row = /^row:(\d+)/.exec(loc);
-    if (row && myChoice()) {
+    if (row && myPlace()) {
       const r = +row[1];
-      if (S.selRow === r) chooseRow(r);
+      if (S.selRow === r) placeRow(r);
       else { S.selRow = r; sound('tick'); render(); }
     }
   });
@@ -655,14 +600,12 @@
     for (const ev of evs) {
       if (ev.id <= S.lastEvent) continue;
       switch (ev.kind) {
-        case 'choose':
-          if (ev.seat === S.seat) toast('Votre carte est plus petite que toutes les rangées : choisissez celle que vous ramassez.', 'turn', 4200);
-          else toast(ev.text, 'info', 3600);
-          sound('turn');
+        case 'place':
+          if (ev.seat === S.seat) { toast(`${ev.text.replace(/^À .+? de poser/, 'À vous de poser')} Touchez sa rangée.`, 'turn', 2600); sound('turn'); }
           break;
         case 'deal': toast(ev.text, 'call', 3000); sound('deal'); break;
         case 'join': toast(ev.text, 'info', 3000); sound('turn'); break;
-        case 'take': case 'chose': case 'turn': case 'win': break;
+        case 'take': case 'reveal': case 'turn': case 'win': break;
         default: toast(ev.text, 'info', 3000);
       }
     }
@@ -730,7 +673,6 @@
     const modal = $('#scoreModal');
     const key = v.round + ':' + (v.lastResult ? v.lastResult.round : '-');
     if (v.status === 'finished' && S.scoreSeen !== key) {
-      if (S.anim) return; // la fenêtre s'ouvrira à la fin de la relecture
       S.scoreSeen = key;
       S.autoScore = true;
       const round = v.round;
@@ -738,7 +680,7 @@
         if (S.st.status !== 'finished' || S.st.round !== round || !S.autoScore) return;
         fillScores();
         modal.hidden = false;
-      }, initial ? 0 : 900);
+      }, initial ? 0 : 1600);
       if (!initial) sound(v.winners.includes(S.seat) ? 'win' : 'end');
     } else if (v.status === 'playing' && S.autoScore) {
       S.autoScore = false;

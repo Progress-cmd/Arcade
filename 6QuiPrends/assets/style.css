@@ -294,17 +294,11 @@ input:focus, select:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px r
 }
 .slot.sixth::after { content: "6"; font: 900 calc(var(--cw) * .4)/1 var(--font-ui); color: rgba(216, 67, 59, .45); }
 .slot.empty-pick { border: 2px dashed rgba(255, 255, 255, .22); background: rgba(0, 0, 0, .08); }
-.slot.proj { box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(244, 196, 48, .5); background: rgba(244, 196, 48, .12); }
-.slot.proj::after { content: ""; }
-.row.danger .slot.sixth { box-shadow: inset 0 0 0 3px #ff6b5e, 0 0 16px rgba(255, 107, 94, .7); background: rgba(216, 67, 59, .3); }
-.row.danger .slot.sixth::after { color: #fff; }
-.row.danger .card { filter: brightness(.92); }
-.row.lowest .row-tag, .row.pickable .row-tag { border-color: var(--gold); }
 .row.pickable { cursor: pointer; box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(244, 196, 48, .45); background: rgba(244, 196, 48, .08); }
 .row.pickable:hover { background: rgba(244, 196, 48, .2); }
 .row.pickable .row-tag { background: var(--gold); color: #2a1d05; }
-.row.pickable.chosen { box-shadow: 0 0 0 3px #ff6b5e, 0 0 22px rgba(255, 107, 94, .7); background: rgba(216, 67, 59, .2); }
-.row.pickable.chosen .row-tag { background: #ff6b5e; color: #fff; border-color: #ff6b5e; }
+.row.pickable.chosen { box-shadow: 0 0 0 3px #fff, 0 0 22px rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .14); }
+.row.pickable.chosen .row-tag { background: #fff; color: var(--ink); }
 .row.flash-take { animation: take 0.7s ease-out; }
 @keyframes take { 0% { box-shadow: 0 0 0 3px #ff6b5e, 0 0 26px rgba(255, 107, 94, .9); } }
 

@@ -71,7 +71,7 @@ try {
         case 'start':
         case 'pick':
         case 'unpick':
-        case 'choose':
+        case 'place':
         case 'rematch':
         case 'leave':
         case 'kick':
@@ -85,7 +85,7 @@ try {
                     'start' => act_start($g, $seat),
                     'pick' => act_pick($g, $seat, $int('card')),
                     'unpick' => act_unpick($g, $seat),
-                    'choose' => act_choose($g, $seat, $int('row')),
+                    'place' => act_place($g, $seat, $int('row')),
                     'rematch' => act_rematch($g, $seat),
                     'leave' => act_leave($g, $seat),
                     'kick' => act_kick($g, $seat, $int('target')),
