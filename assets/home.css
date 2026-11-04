@@ -223,6 +223,22 @@ body {
   background: radial-gradient(circle, rgba(230, 196, 117, .6) 0 18%, transparent 20%), linear-gradient(135deg, #1f7c93, #0b3a4a);
 }
 
+/* Une rangée de cinq cartes et la sixième, de trop (vignette de Six de trop) */
+.sx { display: flex; align-items: center; gap: 5px; padding-left: 8px; }
+.sx i {
+  flex: none; width: 36px; height: 51px; border-radius: 5px; border: 2px solid #fff;
+  display: grid; place-items: center; padding-top: 11px;
+  background: linear-gradient(var(--cc) 0 26%, var(--paper) 26%); color: var(--cc);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .4);
+  font: 900 15px/1 var(--font-ui); font-style: normal; letter-spacing: -.04em;
+  filter: brightness(.82); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1);
+}
+.sx i.six {
+  margin-left: 10px; filter: none; transform: rotate(12deg) translateY(-10px);
+  box-shadow: 0 0 0 2px #ff6b5e, 0 0 18px rgba(255, 107, 94, .8), 0 6px 14px rgba(0, 0, 0, .4);
+}
+.game:hover .sx i.six { transform: rotate(4deg) translate(-6px, -2px); }
+
 .body { display: flex; flex-direction: column; flex: 1; padding: 20px 22px 22px; }
 .kind {
   align-self: flex-start; padding: .25em .75em; border-radius: 999px;

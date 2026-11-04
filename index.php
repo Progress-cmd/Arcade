@@ -63,6 +63,16 @@ $games = [
         'theme'   => ['#185a9d', '#051629'],
         'cover'   => '<span class="gf"><i class="bk"></i><i style="--cc:#1793a6">0</i><i style="--cc:#2d55b4">−2</i><i class="bk"></i><i style="--cc:#d8433b">12</i><i class="m" style="--cc:#2a9d55">4</i><i class="bk"></i><i style="--cc:#e09f19">7</i><i style="--cc:#2d55b4">−1</i><i class="m" style="--cc:#2a9d55">4</i><i style="--cc:#2a9d55">1</i><i class="bk"></i></span>',
     ],
+    [
+        'dir'     => '6QuiPrends',
+        'name'    => 'Six qui prends',
+        'pitch'   => 'Tout le monde pose une carte en même temps sur quatre rangées… et celui qui pose la sixième ramasse toute la rangée ! Le moins de points de pénalité l\'emporte.',
+        'players' => '2 à 10 joueurs',
+        'time'    => '20–45 min',
+        'kind'    => 'Cartes',
+        'theme'   => ['#137076', '#03201f'],
+        'cover'   => '<span class="sx"><i style="--cc:#5f7486">12</i><i style="--cc:#2f7fd0">25</i><i style="--cc:#5f7486">31</i><i style="--cc:#e3a312">40</i><i style="--cc:#5f7486">47</i><i class="six" style="--cc:#e2572b">66</i></span>',
+    ],
 ];
 
 // Le jeu n'apparaît que si son dossier existe.
