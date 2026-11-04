@@ -16,7 +16,7 @@ $games = [
     [
         'dir'     => 'Crapette',
         'name'    => 'Crapette',
-        'pitch'   => 'Le grand classique des jeux de patience, à deux et en ligne. Avec un jeu de tarot et, surtout, le droit de crier « Crapette ! ».',
+        'pitch'   => 'Le grand classique des jeux de patience, à deux et en ligne. Avec un jeu de tarot et, surtout, le droit de crier « Crapette ! ».',
         'players' => '2 joueurs',
         'time'    => '20–40 min',
         'kind'    => 'Cartes',
@@ -52,6 +52,16 @@ $games = [
         'kind'    => 'Cartes',
         'theme'   => ['#b3202a', '#2a0407'],
         'cover'   => '<span class="ch" style="--cc:#d9353c">3<i>●</i></span><span class="ch" style="--cc:#2f6fd6">3<i>■</i></span><span class="ch" style="--cc:#23955a">8<i>▲</i></span><span class="ch wild">+4<b><em>+4</em></b></span>',
+    ],
+    [
+        'dir'     => 'SkyJo',
+        'name'    => 'Skyjo',
+        'pitch'   => 'Douze cartes cachées et le plus petit score possible : échangez, retournez, éliminez des colonnes complètes… et évitez les 100 points !',
+        'players' => '2 à 8 joueurs',
+        'time'    => '20–45 min',
+        'kind'    => 'Cartes',
+        'theme'   => ['#185a9d', '#051629'],
+        'cover'   => '<span class="gf"><i class="bk"></i><i style="--cc:#1793a6">0</i><i style="--cc:#2d55b4">−2</i><i class="bk"></i><i style="--cc:#d8433b">12</i><i class="m" style="--cc:#2a9d55">4</i><i class="bk"></i><i style="--cc:#e09f19">7</i><i style="--cc:#2d55b4">−1</i><i class="m" style="--cc:#2a9d55">4</i><i style="--cc:#2a9d55">1</i><i class="bk"></i></span>',
     ],
 ];
 
