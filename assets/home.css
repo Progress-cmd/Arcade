@@ -303,3 +303,30 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Roue de la Roulette (vignette) */
+.rl { position: relative; width: 136px; height: 136px; margin-top: 18px; }
+.rl-wheel {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 58%, rgba(0, 0, 0, .18) 70%, transparent 71%),
+    conic-gradient(#1f7d4e 0 60deg, #3d3488 0 120deg, #a3304a 0 180deg, #185a9d 0 240deg, #c2302f 0 300deg, #137076 0 360deg);
+  box-shadow: 0 0 0 5px #f4c430, 0 0 0 8px #6b3a12, 0 10px 24px rgba(0, 0, 0, .5);
+  transition: transform 1.2s cubic-bezier(.15, .8, .25, 1);
+}
+.rl-wheel::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 255, 255, .55) 0 1.2deg, transparent 1.2deg 60deg);
+}
+.game:hover .rl-wheel { transform: rotate(300deg); }
+.rl-hub {
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe58f, #f4c430 50%, #a87d14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+}
+.rl-ptr {
+  position: absolute; left: 50%; top: -14px; width: 22px; height: 26px; margin-left: -11px;
+  background: linear-gradient(#ffe58f, #f4c430 60%, #a87d14);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5));
+}

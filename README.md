@@ -1,9 +1,10 @@
 # Arcade
 
-Jeux de cartes en PHP (Uno, Crapette, Phase 10, Skip-Bo). Pas de base de données : l'état de chaque partie est stocké dans de petits fichiers.
+Jeux de cartes en PHP (Uno, Crapette, Phase 10, Skip-Bo, Skyjo, Six qui prends), plus une Roulette qui tire au sort le jeu suivant et le lance toute seule. Pas de base de données : l'état de chaque partie est stocké dans de petits fichiers.
 
 ## Structure
 
+- `games.php` : liste des jeux, utilisée par l'accueil et par la Roulette
 - `assets/` : ressources communes de l'accueil
 - `<Jeu>/api.php` : point d'entrée de l'API du jeu
 - `<Jeu>/lib/` : règles du jeu (PHP), jamais servies au navigateur
