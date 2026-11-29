@@ -219,9 +219,10 @@
     return null;
   }
 
-  /** Descendant, couleurs alternées ; atouts entre eux ; l'Excuse va partout et accepte tout. */
+  /** Descendant, couleurs alternées ; atouts entre eux ; l'Excuse vaut 0 (seulement sur l'atout 1, rien dessus). */
   function canStack(card, top) {
-    if (card.s === 'E' || top.s === 'E') return true;
+    if (top.s === 'E') return false;
+    if (card.s === 'E') return top.s === 'T' && top.r === 1;
     if (card.s === 'T' || top.s === 'T') return card.s === 'T' && top.s === 'T' && card.r === top.r - 1;
     return card.r === top.r - 1 && isRed(card) !== isRed(top);
   }
@@ -815,6 +816,21 @@
     }
   });
   $('#chatClose').addEventListener('click', () => ($('#chat').hidden = true));
+
+  /* Clavier du téléphone : la discussion se cale au-dessus de la zone visible (--kb, --vvh). */
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const fitChat = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const root = document.documentElement.style;
+      root.setProperty('--kb', kb + 'px');
+      root.setProperty('--vvh', Math.round(vv.height) + 'px');
+      if (kb > 0 && !$('#chat').hidden) { const log = $('#chatLog'); log.scrollTop = log.scrollHeight; }
+    };
+    vv.addEventListener('resize', fitChat);
+    vv.addEventListener('scroll', fitChat);
+    fitChat();
+  }
   $('#chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const i = $('#chatInput');

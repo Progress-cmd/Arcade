@@ -338,17 +338,19 @@ input:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px rgba(230, 196, 
 .card.court .pip small { font: normal calc(var(--cw) * .2)/1 var(--font-ui); margin-top: 2px; }
 
 /* Atouts et Excuse (tarot) */
+/* Vert émeraude sur fond vert pâle : impossible à confondre avec le noir (♠ ♣) ou le rouge (♥ ♦) */
 .card.trump {
-  color: #23306b;
+  color: #08734a;
   background:
-    radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, .9) 0 35%, transparent 70%),
-    repeating-linear-gradient(45deg, rgba(35, 48, 107, .05) 0 3px, transparent 3px 7px),
-    linear-gradient(160deg, #fbf6e6, #efe2bf);
+    radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, .85) 0 35%, transparent 70%),
+    repeating-linear-gradient(45deg, rgba(8, 115, 74, .07) 0 3px, transparent 3px 7px),
+    linear-gradient(160deg, #eef8ee, #cfe9d3);
+  box-shadow: 0 0 0 1px rgba(8, 115, 74, .35), 0 2px 5px rgba(0, 0, 0, .35);
 }
 .card.trump .ci { font-family: var(--font-title); }
 .card.trump .pip {
   inset: 13% 15%; border-radius: calc(var(--r) * .7);
-  border: 2px double rgba(35, 48, 107, .55);
+  border: 2px double rgba(8, 115, 74, .6);
   display: flex; flex-direction: column; justify-content: center; align-items: center;
 }
 .card.trump .pip b { font: 800 calc(var(--cw) * .48)/1 var(--font-title); }
@@ -356,7 +358,14 @@ input:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px rgba(230, 196, 
   font: 700 max(7px, calc(var(--cw) * .11))/1 var(--font-ui);
   text-transform: uppercase; letter-spacing: .12em; margin-top: 3px; opacity: .75;
 }
-.card.excuse { color: #7a1f5c; }
+.card.excuse {
+  color: #7a1f5c;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, .85) 0 35%, transparent 70%),
+    repeating-linear-gradient(45deg, rgba(122, 31, 92, .06) 0 3px, transparent 3px 7px),
+    linear-gradient(160deg, #fbf0f6, #efd6e4);
+  box-shadow: 0 0 0 1px rgba(122, 31, 92, .35), 0 2px 5px rgba(0, 0, 0, .35);
+}
 .card.excuse .pip { border-color: rgba(122, 31, 92, .5); }
 .card.excuse .pip b { font-size: calc(var(--cw) * .5); }
 
@@ -447,7 +456,7 @@ input:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px rgba(230, 196, 
 /* ---------- Discussion ---------- */
 
 .chat {
-  position: fixed; z-index: 60; right: 12px; top: calc(var(--topbar-h) + 12px); bottom: 12px; width: 320px;
+  position: fixed; z-index: 60; right: 12px; top: calc(var(--topbar-h) + 12px); bottom: calc(12px + var(--kb, 0px)); width: 320px;
   display: flex; flex-direction: column;
   background: var(--paper); color: var(--ink); border-radius: 18px; overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
@@ -517,7 +526,7 @@ input:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px rgba(230, 196, 
   .icon-btn { width: 34px; height: 34px; }
   .icon-btn svg { width: 18px; height: 18px; }
   .top-actions { gap: 0; }
-  .chat { left: 8px; right: 8px; width: auto; top: auto; height: min(70%, 480px); bottom: 8px; }
+  .chat { left: 8px; right: 8px; width: auto; top: auto; height: min(70%, 480px, calc(var(--vvh, 100dvh) - 16px)); bottom: calc(8px + var(--kb, 0px)); }
   .lobby-card { padding: 60px 20px 20px; }
 }
 @media (max-width: 480px) {

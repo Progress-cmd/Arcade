@@ -786,6 +786,21 @@
     }
   });
   $('#chatClose').addEventListener('click', () => ($('#chat').hidden = true));
+
+  /* Clavier du téléphone : la discussion se cale au-dessus de la zone visible (--kb, --vvh). */
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const fitChat = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const root = document.documentElement.style;
+      root.setProperty('--kb', kb + 'px');
+      root.setProperty('--vvh', Math.round(vv.height) + 'px');
+      if (kb > 0 && !$('#chat').hidden) { const log = $('#chatLog'); log.scrollTop = log.scrollHeight; }
+    };
+    vv.addEventListener('resize', fitChat);
+    vv.addEventListener('scroll', fitChat);
+    fitChat();
+  }
   $('#chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const i = $('#chatInput');

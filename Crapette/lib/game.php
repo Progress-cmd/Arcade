@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Variante jouée : un seul jeu de tarot (78 cartes) partagé, sans tas « crapette ».
  *   - 4 enseignes de 14 cartes : As, 2…10, Valet, Cavalier, Dame, Roi (rangs 1 à 14)
- *   - 21 atouts (enseigne « T », rangs 1 à 21) et l'Excuse (enseigne « E », joker)
+ *   - 21 atouts (enseigne « T », rangs 1 à 21) et l'Excuse (enseigne « E », vaut 0)
  * Chaque joueur a sa pioche (talon) et sa défausse ; 8 maisons, pas de fondations :
  * les cartes ne se posent que sur les maisons ou sur la défausse adverse.
  * Les 8 cartes des maisons sont distribuées face cachée ($g['hidden']) : au début de
@@ -163,18 +163,16 @@ function is_hidden(array $g, int $i): bool { return !empty($g['hidden'][$i]); }
 
 /**
  * Une maison est complète quand elle forme toute la suite : du Roi à l'As (14 cartes,
- * couleurs alternées) ou de l'atout 21 à l'atout 1. L'Excuse peut y tenir lieu de n'importe quelle carte.
+ * couleurs alternées) ou de l'atout 21 à l'atout 1. L'Excuse (0) n'en fait pas partie.
  */
 function pile_complete(array $pile): bool
 {
     if (!$pile || run_start($pile) !== 0) return false;
-    $trumps = (bool)array_filter($pile, fn($c) => $c['s'] === 'T');
-    $len = $trumps ? 21 : 14;
     $first = $pile[0];
     $last = $pile[count($pile) - 1];
-    return count($pile) === $len
-        && ($first['s'] === 'E' || $first['r'] === $len)
-        && ($last['s'] === 'E' || $last['r'] === 1);
+    if ($first['s'] === 'E' || $last['s'] === 'E') return false;
+    $len = $first['s'] === 'T' ? 21 : 14;
+    return count($pile) === $len && $first['r'] === $len && $last['r'] === 1;
 }
 
 /** Retire du jeu une maison complète. */
@@ -232,11 +230,12 @@ function is_source(int $p, string $type, int $i): bool
 /**
  * Empilement en descendant (maisons et défausse adverse) :
  * enseignes = une valeur en dessous, couleurs alternées ; atouts = un atout en dessous ;
- * l'Excuse se pose sur tout et accepte tout.
+ * l'Excuse vaut 0 : elle se pose seulement sur l'atout 1, et rien ne se pose sur elle.
  */
 function can_stack(array $card, array $top): bool
 {
-    if ($card['s'] === 'E' || $top['s'] === 'E') return true;
+    if ($top['s'] === 'E') return false;
+    if ($card['s'] === 'E') return $top['s'] === 'T' && $top['r'] === 1;
     if ($card['s'] === 'T' || $top['s'] === 'T') {
         return $card['s'] === 'T' && $top['s'] === 'T' && $card['r'] === $top['r'] - 1;
     }
@@ -272,19 +271,18 @@ function sources_of(array $g, int $p): array
 
 /**
  * Coup « utile » d'une carte (pour détecter les oublis) : sur une maison
- * non vide ou sur la défausse adverse. L'Excuse est ignorée (elle irait partout).
+ * non vide ou sur la défausse adverse (pour l'Excuse : sur l'atout 1).
  * Renvoie une description du coup ou null.
  */
 function useful_move(array $g, int $p, string $type, int $i, array $card): ?string
 {
-    if ($card['s'] === 'E') return null;
     for ($t = 0; $t < N_TAB; $t++) {
         if (($type === 'tab' && $t === $i) || is_hidden($g, $t)) continue;
         $top = last($g['tableau'][$t]);
-        if ($top && $top['s'] !== 'E' && can_stack($card, $top)) return card_name($card) . ' sur ' . card_name($top);
+        if ($top && can_stack($card, $top)) return card_name($card) . ' sur ' . card_name($top);
     }
     $wtop = $type === 'waste' ? null : last($g['players'][1 - $p]['waste']);
-    if ($wtop && $wtop['s'] !== 'E' && can_stack($card, $wtop)) return card_name($card) . ' sur la défausse adverse';
+    if ($wtop && can_stack($card, $wtop)) return card_name($card) . ' sur la défausse adverse';
     return null;
 }
 

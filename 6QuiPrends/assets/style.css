@@ -402,7 +402,7 @@ input:focus, select:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px r
 /* ---------- Discussion ---------- */
 
 .chat {
-  position: fixed; z-index: 60; right: 12px; top: calc(var(--topbar-h) + 12px); bottom: 12px; width: 320px;
+  position: fixed; z-index: 60; right: 12px; top: calc(var(--topbar-h) + 12px); bottom: calc(12px + var(--kb, 0px)); width: 320px;
   display: flex; flex-direction: column;
   background: var(--paper); color: var(--ink); border-radius: 18px; overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
@@ -497,7 +497,7 @@ input:focus, select:focus { border-color: var(--gold-2); box-shadow: 0 0 0 4px r
   .icon-btn { width: 34px; height: 34px; }
   .icon-btn svg { width: 18px; height: 18px; }
   .top-actions { gap: 0; }
-  .chat { left: 8px; right: 8px; width: auto; top: auto; height: min(70%, 480px); bottom: 8px; }
+  .chat { left: 8px; right: 8px; width: auto; top: auto; height: min(70%, 480px, calc(var(--vvh, 100dvh) - 16px)); bottom: calc(8px + var(--kb, 0px)); }
   .lobby-card { padding: 66px 20px 20px; }
   .modal-box { padding: 24px 18px; }
   .score-table th, .score-table td { padding: 6px 5px; }
